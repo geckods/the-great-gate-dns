@@ -26,9 +26,10 @@ Load this skill when the user:
 
 ## Negotiation protocol — ALWAYS follow this order
 
-1. **Check the service is real.** Run `scripts/negotiate.sh is-blocked <svc>` first. If it answers
-   `NOT BLOCKED`, there is nothing to unblock — say so plainly. Do not run a no-op unblock and call
-   it done, and do not invent a service that is not in `templates/services.yaml`.
+1. **Check the service is gated.** Run `scripts/negotiate.sh is-blocked <svc>` first. If it answers
+   `NOT BLOCKED`, there is nothing to unblock (the service is not in `templates/services.yaml`, or
+   its rewrites are already gone) — say so plainly. Do not run a no-op unblock and call it done, and
+   do not invent a service that is not in the registry.
 2. **Ask for purpose** — open-ended question: "What do you need <Service> for?" No choices.
 3. **Ask for duration** — choices: "15 min", "30 min", "60 min".
 4. **Confirm** — choices: "Yes, unblock", "Cancel". Question: "Unblock <Service> for <N> min to
@@ -50,7 +51,8 @@ the new duration and reason.
 ## Verify after every unblock — do not skip
 
 `rewrite/delete` in the AdGuard API can report success and leave the DNS rewrite in place
-(see `docs/PITFALLS.md`). After the command, check state rather than trusting the exit code:
+(see `docs/PITFALLS.md`). After the command, check state rather than trusting the exit code or the
+success line (the script does not notice an unreachable or unauthorised API):
 
 ```
 scripts/negotiate.sh status
@@ -67,7 +69,7 @@ the TTL.
 ```bash
 scripts/negotiate.sh status                  # blocked services + active unblock timers
 scripts/negotiate.sh unblock <svc> <min> "<purpose>"
-scripts/negotiate.sh block <svc> [--force]   # block now; --force overrides an active timer
+scripts/negotiate.sh block <svc> [--force]   # block now; refuses while a timer runs unless --force
 scripts/negotiate.sh block-all               # block every service in the registry (skips active timers)
 scripts/negotiate.sh is-blocked <svc>        # BLOCKED / UNBLOCKED (active timer) / NOT BLOCKED
 scripts/negotiate.sh check-timers            # re-block expired timers (run from cron every minute)
@@ -85,8 +87,9 @@ Two layers are applied together, and undone together:
 A best-effort DNS cache flush is attempted; if the endpoint 404s it is ignored — TTLs carry the
 change within seconds.
 
-`0.0.0.0` answers with NOERROR. Filter-list rules answer NXDOMAIN (respecting the resolver's
-`blocking_mode`), so the two look different in a query log: `Rewrite` vs `FilteredBlackList`.
+`0.0.0.0` answers with NOERROR. Filter-list rules answer as the resolver's `blocking_mode` says
+(which may be NXDOMAIN), so the two can look different in a query log: `Rewrite` vs
+`FilteredBlackList`.
 
 ## Timer system
 
@@ -108,7 +111,8 @@ A re-block can land up to 59 seconds after the expiry (next tick) — expected, 
 
 ## Environment variables
 
-`negotiate.sh` reads (env, or `ADGUARD_PASSWORD` may live in `~/.hermes/.env`):
+`negotiate.sh` reads these from the environment. Only `ADGUARD_PASSWORD` has a fallback: if it is
+unset or empty, the script uses the first `ADGUARD_PASSWORD=` line in `~/.hermes/.env`:
 
 | Variable | Default | Meaning |
 |---|---|---|

@@ -19,18 +19,22 @@ services:
 ```
 
 - **`domains`** — each entry expands to three DNS rewrites: `*.example.com`, `example.com`,
-  `www.example.com`. If the service also has an apex name that matters (`youtu.be`), list it as its
-  own entry.
-- **`in_adguard_db`** — when true, `block`/`unblock` also toggles the matching id in AdGuard's
+  `www.example.com`. If the service also uses a separate domain that matters (`youtu.be`), list it
+  as its own entry.
+- **`in_adguard_db`** — when `true`, `block`/`unblock` also toggles the matching id in AdGuard's
   `blocked_services` list. Use the id AdGuard knows (`GET /control/blocked_services/all` — the
-  service's `id` field), which is usually the same lowercase name.
+  service's `id` field), which is usually the same lowercase name. When `false` or absent, only the
+  DNS rewrites are used.
 - **`filter_rules`** — optional. The shell script does not push them; they document the service's
   full domain footprint and are what you would paste into AdGuard's user rules if you want
   filter-list-strength blocking alongside the rewrites. Rules for most services are published at
   <https://github.com/AdguardTeam/HostlistsRegistry/tree/main/services>.
 
 The parser is line-based (`grep`/`sed`), so keep entries in exactly this shape: `- name:` at two
-spaces, `domains:` and `filter_rules:` indented four, list items indented six.
+spaces, `domains:` and `filter_rules:` indented four, list items indented six, and `display_name:`
+on the line directly after `name:`. Put comments on their own lines: a trailing comment on a
+`- name:` line or on a domain line stops the service from being found. The comments in the schema
+above are for illustration only.
 
 ## Adding a service
 
@@ -45,18 +49,22 @@ Deleting the rewrites is **not enough** — the entry would be re-added by the n
 The procedure:
 
 1. Delete (or comment out) the service's entry in `templates/services.yaml`.
-2. Remove its rewrites: `curl -u "$ADGUARD_USERNAME:$ADGUARD_PASSWORD" -X POST
-   -H 'Content-Type: application/json' "$ADGUARD_URL/control/rewrite/delete" -d
-   '{"domain":"example.com","answer":"0.0.0.0"}'` for each domain and each expanded name (`*.`,
-   `www.`).
+2. Remove its rewrites, once for each of the three names per domain (`*.example.com`,
+   `example.com`, `www.example.com`):
+
+   ```bash
+   curl -u "$ADGUARD_USERNAME:$ADGUARD_PASSWORD" -X POST \
+     -H 'Content-Type: application/json' "$ADGUARD_URL/control/rewrite/delete" \
+     -d '{"domain":"example.com","answer":"0.0.0.0"}'
+   ```
 3. Remove any timer entry for it from `data/timers.json`.
 4. Verify the domain resolves to a real address and `rewrite/list` has no entry for it.
 5. **Check anything that calls the script with that name** — a cron prompt or another skill that
    still says `unblock <removed-service>` will now fail with "not found". Remove those references.
 
-If you want to keep the ability to re-block later, prefer the "container DNS bypass" pattern:
-leave the service in the registry but point only a specific client/app at a different resolver,
-rather than deleting it globally.
+If you want to keep the ability to re-block later, prefer leaving the service in the registry and
+pointing only the specific client or app at a different resolver, rather than deleting it
+globally.
 
 ## Services that are not in the registry are not blocked
 

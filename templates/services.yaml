@@ -5,14 +5,17 @@
 #   *.example.com, example.com, www.example.com
 #
 # Fields:
-#   name           the id you pass to negotiate.sh (lowercase, no spaces)
-#   display_name   what the agent and status output call it
-#   domains        bare domains only - no scheme, no path
-#   description    free text, shown to the agent
+#   name           the id you pass to negotiate.sh (lowercase, no spaces, no quotes)
+#   display_name   what the agent and status output call it; keep it on the line after name
+#   domains        bare domains only - no scheme, no path, no leading www
+#   description    free text for readers of this file; the script does not use it
 #   in_adguard_db  true if AdGuard's built-in "blocked services" database knows this
 #                  service by the same id; the script then also toggles the native block
 #   filter_rules   optional adblock-syntax rules (||domain^) for the service's wider
-#                  domain footprint. See AdguardTeam/HostlistsRegistry on GitHub.
+#                  domain footprint. Reference only: the script does not apply them.
+#                  See AdguardTeam/HostlistsRegistry on GitHub.
+#
+# The parser is line-based: no trailing comments on "- name:" or domain lines.
 #
 # To add a service: add the entry below, then run
 #   scripts/negotiate.sh block <new-service>

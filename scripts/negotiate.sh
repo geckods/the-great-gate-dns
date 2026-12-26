@@ -5,7 +5,7 @@
 # Usage:
 #   negotiate.sh status                    # Show blocked + unblocked services
 #   negotiate.sh unblock <svc> <min> "<purpose>"  # Temp unblock with timer
-#   negotiate.sh block <svc>               # Block a service
+#   negotiate.sh block <svc> [--force]     # Block a service (--force overrides an active timer)
 #   negotiate.sh block-all                 # Block all configured services
 #   negotiate.sh is-blocked <svc>          # Check if service is blocked
 #   negotiate.sh check-timers             # Re-block expired timers (cron)
@@ -94,7 +94,18 @@ get_service_domains() {
 is_in_adguard_db() {
   local svc_name="$1"
   [ -f "$SERVICES_YAML" ] || return 1
-  grep -A5 "name:.*${svc_name}" "$SERVICES_YAML" | grep -q "in_adguard_db:.*true"
+  # Read only this service's entry (up to the next "- name:" line), whatever its length.
+  awk -v svc="$svc_name" '
+    /^[[:space:]]*-[[:space:]]*name:/ {
+      s = $0
+      sub(/^[[:space:]]*-[[:space:]]*name:[[:space:]]*/, "", s)
+      gsub(/["[:space:]]/, "", s)
+      in_svc = (s == svc)
+      next
+    }
+    in_svc && /^[[:space:]]+in_adguard_db:[[:space:]]*true([[:space:]]|$)/ { found = 1 }
+    END { exit !found }
+  ' "$SERVICES_YAML"
 }
 
 # Get filter rules for a service (adblock syntax)
@@ -245,6 +256,9 @@ unblock_service() {
   local svc_name="$1"
   local duration_min="$2"
   local purpose="$3"
+  # Validate before touching AdGuard: a bad duration would otherwise fail after the
+  # rewrites are gone and leave the service open with no timer.
+  [[ "$duration_min" =~ ^[1-9][0-9]*$ ]] || die "Duration must be a whole number of minutes (got '$duration_min')"
   local domains
   domains=$(get_service_domains "$svc_name")
   [ -z "$domains" ] && die "Service '$svc_name' not found in services.yaml"
@@ -298,7 +312,12 @@ with open('$TIMERS_FILE', 'w') as f:
 from datetime import datetime, timezone
 print(datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 
-  echo "{\"timestamp\":\"$log_ts\",\"service\":\"$svc_name\",\"duration_minutes\":$duration_min,\"purpose\":\"$purpose\"}" >> "$UNBLOCKS_LOG"
+  # json.dumps escapes quotes and backslashes in the purpose, so every line stays valid JSON
+  python3 -c "
+import json, sys
+print(json.dumps({'timestamp': sys.argv[1], 'service': sys.argv[2], 'duration_minutes': int(sys.argv[3]),
+                  'purpose': sys.argv[4]}, separators=(',', ':'), ensure_ascii=False))
+" "$log_ts" "$svc_name" "$duration_min" "$purpose" >> "$UNBLOCKS_LOG"
 
   # Convert expiry to local time for display
   local expiry_local
@@ -441,6 +460,11 @@ else:
   # Check DNS rewrites
   local svc_domains
   svc_domains=$(get_service_domains "$svc_name")
+  if [ -z "$svc_domains" ]; then
+    # Not in the registry: nothing can be blocked, so do not ask AdGuard
+    echo "NOT BLOCKED"
+    return 0
+  fi
   local blocked_domains
   blocked_domains=$(agh_get rewrite/list | python3 -c "
 import sys, json

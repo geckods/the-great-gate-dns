@@ -43,12 +43,14 @@ linked to an **AdGuard Home** instance that manages DNS for your devices — typ
   Without that step, blocking only binds while a device is using that resolver.
 - **Hermes Agent** — loads `SKILL.md` and holds the conversation; relies on the agent's structured
   question tool (`clarify`) for the purpose / duration / confirm steps.
-- **bash, curl, python3**, and cron (the Hermes cron is convenient; plain cron is fine).
+- **bash, curl, GNU grep** (the registry parser uses `grep -P`), **python3** 3.9 or later (stdlib
+  only; `zoneinfo` needs 3.9), and cron (the Hermes cron is convenient; plain cron is fine).
 
 ## Layout
 
 ```
 .
+├── .gitignore                   keeps data/, logs and backups out of git
 ├── SKILL.md                     the agent-facing protocol (Hermes skill)
 ├── scripts/
 │   ├── negotiate.sh             status · unblock · block · block-all · is-blocked · check-timers
@@ -102,11 +104,12 @@ scripts/negotiate.sh status
 
 > Yes, unblock
 
-  Unblocked Reddit for 30 minutes. Will re-block at 12:30
+  Unblocked Reddit for 30 minutes. Will re-block at 12:30.
 ```
 
 ```bash
 scripts/negotiate.sh status                # what is blocked, what is temporarily open
+scripts/negotiate.sh unblock reddit 30 "check a bike repair thread"
 scripts/negotiate.sh is-blocked reddit     # BLOCKED · UNBLOCKED (active timer) · NOT BLOCKED
 scripts/negotiate.sh block reddit --force  # close it now, overriding an active timer
 scripts/negotiate.sh block-all             # close everything (skips services with active timers)
