@@ -1,0 +1,87 @@
+# Service registry for The Great Gate (DNS).
+#
+# Each service lists the domains to block with a DNS rewrite (-> 0.0.0.0).
+# For every domain "example.com" the script blocks three names:
+#   *.example.com, example.com, www.example.com
+#
+# Fields:
+#   name           the id you pass to negotiate.sh (lowercase, no spaces)
+#   display_name   what the agent and status output call it
+#   domains        bare domains only - no scheme, no path
+#   description    free text, shown to the agent
+#   in_adguard_db  true if AdGuard's built-in "blocked services" database knows this
+#                  service by the same id; the script then also toggles the native block
+#   filter_rules   optional adblock-syntax rules (||domain^) for the service's wider
+#                  domain footprint. See AdguardTeam/HostlistsRegistry on GitHub.
+#
+# To add a service: add the entry below, then run
+#   scripts/negotiate.sh block <new-service>
+
+services:
+  - name: youtube
+    display_name: YouTube
+    domains:
+      - youtube.com
+      - youtu.be
+    description: Video sharing platform
+    in_adguard_db: true
+    filter_rules:
+      - "||youtube.com^"
+      - "||youtu.be^"
+      - "||youtubei.googleapis.com^"
+
+  - name: reddit
+    display_name: Reddit
+    domains:
+      - reddit.com
+      - redd.it
+    description: Social news aggregator
+    in_adguard_db: true
+    filter_rules:
+      - "||reddit.com^"
+      - "||redd.it^"
+      - "||redditmedia.com^"
+      - "||redditstatic.com^"
+
+  - name: instagram
+    display_name: Instagram
+    domains:
+      - instagram.com
+      - cdninstagram.com
+    description: Photo sharing and social media platform
+    in_adguard_db: true
+    filter_rules:
+      - "||instagram.com^"
+      - "||cdninstagram.com^"
+      - "||ig.me^"
+      - "||igcdn.com^"
+      - "||igtv.com^"
+
+  - name: linkedin
+    display_name: LinkedIn
+    domains:
+      - linkedin.com
+      - licdn.com
+    description: Professional social network
+    in_adguard_db: true
+    filter_rules:
+      - "||linkedin.com^"
+      - "||licdn.com^"
+      - "||lnkd.in^"
+
+  - name: cnbc
+    display_name: CNBC
+    domains:
+      - cnbc.com
+    description: Business news site
+    in_adguard_db: false
+    filter_rules: []
+
+  # Example of a site AdGuard's built-in database does NOT know: DNS rewrites only.
+  - name: news-example
+    display_name: News Example
+    domains:
+      - news-example.com
+    description: Example news site (DNS rewrite only)
+    in_adguard_db: false
+    filter_rules: []

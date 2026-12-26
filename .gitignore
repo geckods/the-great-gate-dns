@@ -1,0 +1,7 @@
+# runtime state -- never commit
+data/
+*.log
+
+# backups produced by hand
+*.bak
+*.bak-*
